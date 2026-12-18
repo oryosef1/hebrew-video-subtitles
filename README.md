@@ -5,7 +5,7 @@
 1. **כתוביות**: נוצרות לבד ברגע שבוחרים סרטון. זיהוי הדיבור קורה במכשיר עצמו. מתקנים מילה בלחיצה, והכלי זוכר את התיקון לפעם הבאה. לחיצה על כתובית בתוך הסרטון פותחת אותה לעריכה.
 2. **מראה**: ארבעה סגנונות מוכנים, גודל ומיקום.
 3. **חיתוך**: השקט בהתחלה ובסוף נחתך אוטומטית. אפשר גם למחוק קטעים מהאמצע.
-4. **מוזיקה**: שירים חינמיים לפי אווירה (שמח, רגוע, מרגש, קצבי) או שיר משלך. המוזיקה יורדת לבד כשמדברים.
+4. **מוזיקה**: 40 שירים חינמיים, 10 לכל אווירה (שמח, רגוע, מרגש, קצבי), או שיר משלך. המוזיקה יורדת לבד כשמדברים.
 5. **שמירה**: מהירה (כמה שניות לסרטון של דקה), ואז שיתוף ישר לוואטסאפ או לגלריה. אפשר גם קובץ כתוביות SRT.
 
 הסרטון לא נשלח לשום מקום. הכול קורה במכשיר.
@@ -20,7 +20,7 @@
 ## קרדיטים
 - זיהוי הדיבור: [zipformer2-66m-streaming-he](https://huggingface.co/ivrit-ai/zipformer2-66m-streaming-he) של Yakov Kolani ו־[ivrit.ai](https://www.ivrit.ai) (CC-BY-4.0), מורץ עם [onnxruntime-web](https://www.npmjs.com/package/onnxruntime-web). חישוב המאפיינים והפענוח בנויים לפי [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
 - שמירת הווידאו: [Mediabunny](https://mediabunny.dev) (MPL-2.0).
-- המוזיקה בתיקייה `music/`: מתוך FreePD.com (נחלת הכלל, CC0), בין היתר של Kevin MacLeod, Alexander Nakarada ו־Orchestralis.
+- המוזיקה בתיקייה `music/` (40 שירים, 10 לכל אווירה): מתוך FreePD.com (נחלת הכלל, CC0), בין היתר של Kevin MacLeod, Alexander Nakarada, Rafael Krux, Bryan Teoh, Jason Shaw, Komiku, Brian Boyko ו־Orchestralis.
 
 ---
 
