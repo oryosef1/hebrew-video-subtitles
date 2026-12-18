@@ -77,13 +77,33 @@ video,audio{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none
 #busy{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;place-items:center;z-index:9;padding:16px}
 #busy.on{display:grid}
 #busy .box{background:var(--panel);border-radius:18px;padding:26px;max-width:460px;width:100%;text-align:center}
+@media(max-width:900px){
+  .prev{position:sticky;top:0;z-index:3;background:var(--bg);padding:8px 0}
+  canvas#cv{max-height:38vh}
+  .prev .hint{display:none}
+  .tl{height:40px}
+}
+@media(max-width:600px){
+  body{font-size:16px}
+  header{padding:10px 14px;gap:8px}
+  header h1{font-size:21px}
+  header p{display:none}
+  header button{min-height:40px;padding:0 12px;font-size:15px}
+  main{padding:8px 12px 40px}
+  .stage{border-radius:10px;min-height:160px}
+  .tabs button{font-size:15px;min-height:48px}
+  .pane{padding:14px}
+  .sub{padding:8px 2px;gap:6px}
+  .sub .tm input{width:70px;font-size:14px;padding:5px 2px}
+  #drop{min-height:70vh;padding:20px}
+}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <header>
   <h1>עורך סרטונים עם כתוביות</h1>
-  <p>הכול קורה במחשב שלך. הסרטון לא נשלח לשום מקום.</p>
+  <p>הכול קורה במכשיר שלך. הסרטון לא נשלח לשום מקום.</p>
   <span class="sp"></span>
   <button id="undo" disabled title="Ctrl+Z">↶ ביטול פעולה</button>
   <button id="newvid" style="display:none">סרטון אחר</button>
@@ -99,7 +119,7 @@ video,audio{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none
   </section>
 
   <section id="app">
-    <div>
+    <div class="prev">
       <div class="stage"><canvas id="cv" width="1280" height="720"></canvas></div>
       <div class="bar">
         <button id="play" aria-label="נגן">▶</button>
@@ -122,10 +142,7 @@ video,audio{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none
       <div class="pane on" id="p1">
         <div class="card" id="auto">
           <h3>כתוביות אוטומטיות</h3>
-          <p>המחשב יקשיב לסרטון ויכתוב את מה שנאמר. בפעם הראשונה צריך להוריד את "מוח" הזיהוי, וזה לוקח כמה דקות. בפעמים הבאות זה מהיר יותר.</p>
-          <label class="f"><span>רמת דיוק</span>
-            <select id="model"></select>
-          </label>
+          <p>המכשיר יקשיב לסרטון ויכתוב את מה שנאמר. בפעם הראשונה יורד "מוח" הזיהוי (כ־70 מ״ב). אחר כך הוא שמור במכשיר.</p>
           <div class="row"><button class="main" id="go">צרי כתוביות אוטומטית</button></div>
           <div id="st" style="display:none">
             <div id="stt" class="hint"></div>
@@ -174,7 +191,7 @@ video,audio{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none
 
       <div class="pane" id="p4">
         <h3>שמירת הסרטון הגמור</h3>
-        <p>הסרטון נשמר עם הכתוביות, החיתוכים והמוזיקה. השמירה לוקחת בדיוק את אורך הסרטון, אז סרטון של 3 דקות ייקח 3 דקות. אל תעברי ללשונית אחרת בזמן השמירה.</p>
+        <p>הסרטון נשמר עם הכתוביות, החיתוכים והמוזיקה. השמירה לוקחת בדיוק את אורך הסרטון, אז סרטון של 3 דקות ייקח 3 דקות. בזמן השמירה השאירי את המסך דלוק ואל תעברי לאפליקציה אחרת. אם יצאת, השמירה תחכה ותמשיך כשתחזרי.</p>
         <div class="row"><button class="main" id="exp">שמירת הסרטון</button></div>
         <div id="expinfo" class="hint"></div>
         <div id="done" class="msg" style="display:none"></div>
@@ -185,6 +202,9 @@ video,audio{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none
     </div>
   </section>
 </main>
+<footer style="text-align:center;color:var(--soft);font-size:13px;padding:0 16px 24px">
+  זיהוי הדיבור: מודל <a href="https://huggingface.co/ivrit-ai/zipformer2-66m-streaming-he" style="color:inherit">zipformer2-66m-streaming-he</a> של Yakov Kolani ו־ivrit.ai (רישיון CC-BY-4.0), מורץ במכשיר עם onnxruntime-web.
+</footer>
 
 <div id="busy"><div class="box">
   <div class="big" id="btitle">שומרת את הסרטון…</div>
@@ -196,17 +216,153 @@ video,audio{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none
 <video id="v" playsinline preload="auto"></video>
 <audio id="m" preload="auto"></audio>
 
+<script type="text/js-worker" id="asr-worker">
+// Hebrew speech recognition, run in a background worker.
+// Model: ivrit.ai zipformer2-66m-streaming-he (CC-BY-4.0, by Yakov Kolani), run with onnxruntime-web.
+// Features and decoding follow sherpa-onnx (Kaldi fbank, streaming zipformer2, greedy transducer search).
+const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/';
+const BASE = 'https://huggingface.co/ivrit-ai/zipformer2-66m-streaming-he/resolve/ee769a2a13b887f91572eec349458bfb0fe79e7a/';
+const FILES = [['encoder', 'sherpa-onnx/encoder.int8.onnx', 70478964], ['decoder', 'sherpa-onnx/decoder.int8.onnx', 1049105],
+  ['joiner', 'sherpa-onnx/joiner.int8.onnx', 771805], ['tokens', 'sherpa-onnx/tokens.txt', 17086], ['config', 'onnx/config.json', 9000]];
+let S = null;
+
+/* ---- Kaldi-compatible log-mel filterbank (80 bins, 25 ms / 10 ms, povey window, snip_edges=false) ---- */
+const FL = 400, FS = 160, NFFT = 512, NB = 80;
+const WIN = new Float64Array(FL).map((_, i) => Math.pow(0.5 - 0.5 * Math.cos(2 * Math.PI * i / (FL - 1)), 0.85));
+const mel = f => 1127 * Math.log(1 + f / 700);
+const BANKS = (() => {
+  const lo = mel(20), hi = mel(8000 - 400), d = (hi - lo) / (NB + 1), out = [];
+  for (let b = 0; b < NB; b++) {
+    const l = lo + b * d, c = l + d, r = c + d, w = [];
+    let first = -1;
+    for (let i = 0; i < NFFT / 2; i++) {
+      const m = mel(16000 / NFFT * i);
+      if (m > l && m < r) { if (first < 0) first = i; w.push(m <= c ? (m - l) / (c - l) : (r - m) / (r - c)); }
+    }
+    out.push([first, Float64Array.from(w)]);
+  }
+  return out;
+})();
+const REV = (() => { const r = new Uint16Array(NFFT); for (let i = 0, j = 0; i < NFFT; i++) { r[i] = j; let bit = NFFT >> 1; while (j & bit) { j ^= bit; bit >>= 1; } j |= bit; } return r; })();
+function fft(re, im) {
+  for (let i = 0; i < NFFT; i++) { const j = REV[i]; if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+  for (let len = 2; len <= NFFT; len <<= 1) {
+    const a = -2 * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a);
+    for (let i = 0; i < NFFT; i += len) {
+      let cr = 1, ci = 0;
+      for (let k = 0; k < len / 2; k++) {
+        const p = i + k, q = p + len / 2, tr = re[q] * cr - im[q] * ci, ti = re[q] * ci + im[q] * cr;
+        re[q] = re[p] - tr; im[q] = im[p] - ti; re[p] += tr; im[p] += ti;
+        const nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr;
+      }
+    }
+  }
+}
+function fbank(x) {
+  const n = x.length, F = Math.floor((n + FS / 2) / FS), out = new Float32Array(F * NB);
+  const re = new Float64Array(NFFT), im = new Float64Array(NFFT), pw = new Float64Array(NFFT / 2);
+  for (let f = 0; f < F; f++) {
+    const st = f * FS + FS / 2 - FL / 2; let mean = 0;
+    for (let i = 0; i < FL; i++) { let s = st + i; if (s < 0) s = -s - 1; else if (s >= n) s = 2 * n - 1 - s; re[i] = x[s]; mean += re[i]; }
+    mean /= FL;
+    for (let i = 0; i < FL; i++) re[i] -= mean;
+    for (let i = FL - 1; i > 0; i--) re[i] -= 0.97 * re[i - 1];
+    re[0] -= 0.97 * re[0];
+    for (let i = 0; i < FL; i++) re[i] *= WIN[i];
+    re.fill(0, FL); im.fill(0);
+    fft(re, im);
+    for (let i = 0; i < NFFT / 2; i++) pw[i] = re[i] * re[i] + im[i] * im[i];
+    for (let b = 0; b < NB; b++) {
+      const [s0, w] = BANKS[b]; let e = 0;
+      for (let k = 0; k < w.length; k++) e += w[k] * pw[s0 + k];
+      out[f * NB + b] = Math.log(Math.max(e, 1.1920928955078125e-7));
+    }
+  }
+  return {data: out, frames: F};
+}
+self.__fbank = fbank;
+
+/* ---- model download (cached in the browser after the first time) ---- */
+async function getFile(path, size, onp) {
+  const url = BASE + path; let cache = null, r = null;
+  try { cache = await caches.open('he-asr-1'); r = await cache.match(url); } catch (e) {}
+  if (r) { const b = new Uint8Array(await r.arrayBuffer()); onp(b.length); return b; }
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('download ' + res.status);
+  const rd = res.body.getReader(), parts = []; let got = 0;
+  for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); got += value.length; onp(Math.min(got, size)); }
+  const blob = new Blob(parts);
+  if (cache) try { await cache.put(url, new Response(blob)); } catch (e) {}
+  return new Uint8Array(await blob.arrayBuffer());
+}
+async function load(post) {
+  if (S) return;
+  importScripts(ORT + 'ort.wasm.min.js');
+  ort.env.wasm.wasmPaths = ORT; ort.env.wasm.numThreads = 1;
+  const total = FILES.reduce((n, f) => n + f[2], 0), got = {}, files = {};
+  const tick = () => post({type: 'dl', loaded: Object.values(got).reduce((a, b) => a + b, 0), total});
+  await Promise.all(FILES.map(async ([k, p, size]) => { files[k] = await getFile(p, size, n => { got[k] = n; tick(); }); }));
+  post({type: 'dl', loaded: total, total, ready: true});
+  const opt = {executionProviders: ['wasm'], graphOptimizationLevel: 'all'};
+  const [enc, dec, join] = await Promise.all(['encoder', 'decoder', 'joiner'].map(k => ort.InferenceSession.create(files[k], opt)));
+  const cfg = JSON.parse(new TextDecoder().decode(files.config));
+  const vocab = [];
+  for (const line of new TextDecoder().decode(files.tokens).split('\n')) { const m = line.match(/^(.*) (\d+)$/); if (m) vocab[+m[2]] = m[1]; }
+  S = {enc, dec, join, cfg, vocab};
+}
+
+/* ---- streaming transducer decoding (greedy) ---- */
+async function run(audio, post) {
+  const {enc, dec, join, cfg, vocab} = S, T = cfg.T, SH = cfg.decode_chunk_len, D = cfg.feature_dim;
+  const padded = new Float32Array(audio.length + 24000); padded.set(audio);   // 1.5 s of silence flushes the last chunk
+  const {data: feats, frames: F} = fbank(padded);
+  let states = {};
+  for (const s of cfg.states) {
+    const n = s.shape.reduce((a, b) => a * b, 1);
+    states[s.name] = s.type === 'int64' ? new ort.Tensor('int64', new BigInt64Array(n), s.shape) : new ort.Tensor('float32', new Float32Array(n), s.shape);
+  }
+  const toks = [-1, 0], times = [];
+  const runDec = async () => (await dec.run({y: new ort.Tensor('int64', BigInt64Array.from(toks.slice(-2).map(BigInt)), [1, 2])})).decoder_out;
+  let decOut = await runDec(), off = 0;
+  const chunks = Math.max(1, Math.ceil((F - T) / SH));
+  for (let p = 0, c = 0; p + T < F; p += SH, c++) {
+    const feeds = Object.assign({x: new ort.Tensor('float32', feats.slice(p * D, (p + T) * D), [1, T, D])}, states);
+    const out = await enc.run(feeds);
+    for (const s of cfg.states) states[s.name] = out['new_' + s.name];
+    const eo = out.encoder_out, nT = eo.dims[1], E = eo.dims[2];
+    for (let t = 0; t < nT; t++) {
+      const lg = (await join.run({encoder_out: new ort.Tensor('float32', eo.data.slice(t * E, (t + 1) * E), [1, E]), decoder_out: decOut})).logit.data;
+      let y = 0, best = -Infinity;
+      for (let i = 0; i < lg.length; i++) if (lg[i] > best) { best = lg[i]; y = i; }
+      if (y !== cfg.blank_id && y !== cfg.unk_id) { toks.push(y); times.push((off + t) * 0.04); decOut = await runDec(); }
+    }
+    off += nT;
+    if (c % 4 === 0) post({type: 'prog', done: c + 1, total: chunks});
+  }
+  // tokens -> words with start times ("▁" marks the start of a word)
+  const words = [];
+  toks.slice(2).forEach((id, i) => {
+    const piece = vocab[id] || '';
+    if (piece.startsWith('\u2581') || !words.length) words.push({w: piece.replace(/^\u2581/, ''), s: times[i], e: times[i] + 0.25});
+    else { const w = words[words.length - 1]; w.w += piece; w.e = times[i] + 0.25; }
+  });
+  return words.filter(w => w.w.trim());
+}
+self.onmessage = async e => {
+  const m = e.data, post = x => self.postMessage(x);
+  try {
+    await load(post);
+    if (m.type === 'run') post({type: 'words', words: await run(m.audio, post)});
+    else post({type: 'ready'});
+  } catch (err) { post({type: 'error', msg: String(err && err.message || err)}); }
+};
+</script>
 <script>
 {
-const TJS = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js';
-const MODELS = [
-  {id:'ivrit-ai/whisper-large-v3-turbo-onnx', name:'עברית מדויקת (מומלץ, הורדה של כ־760 מ״ב בפעם הראשונה)', gpu:{encoder_model:'q4',decoder_model_merged:'q4'}, gpu32:{encoder_model:'q4',decoder_model_merged:'q4'}, cpu:{encoder_model:'q4',decoder_model_merged:'q4'}},
-  {id:'onnx-community/whisper-small', name:'מהיר (פחות מדויק, למחשב חלש)', gpu:{encoder_model:'fp32',decoder_model_merged:'q4'}, gpu32:{encoder_model:'fp32',decoder_model_merged:'q4'}, cpu:'q8'}
-];
 const $ = id => document.getElementById(id);
 const V = $('v'), M = $('m'), C = $('cv'), X = C.getContext('2d');
 const DEF = () => ({subs:[], trim:null, cuts:[], style:{size:1,pos:'bottom',box:0,color:'#ffffff'}, music:{vol:0.25,voice:1,off:0,loop:true,fade:true}});
-let S = DEF(), key = '', dur = 0, undo = [], cutStart = null, exporting = null, gpu = null, worker = null, workerModel = '';
+let S = DEF(), key = '', dur = 0, undo = [], cutStart = null, exporting = null;
 
 /* ---------- helpers ---------- */
 const fmt = t => { t = Math.max(0, t||0); const m = Math.floor(t/60), s = t - m*60; return m + ':' + (s<10?'0':'') + s.toFixed(1); };
@@ -398,116 +554,77 @@ async function loadVideo(file){
 function alert2(t){ const d = $('done'); d.style.display = ''; d.className = 'msg err'; d.textContent = t; $('st').style.display = ''; $('stt').textContent = t; }
 
 /* ---------- transcription ---------- */
-const WORKER_SRC = `
-let asr = null, lib = null;
-self.onmessage = async (e) => {
-  const m = e.data;
-  try {
-    if (!lib) { lib = await import('${TJS}'); lib.env.allowLocalModels = false; }
-    const { pipeline } = lib;
-    if (m.type === 'load') {
-      asr = await pipeline('automatic-speech-recognition', m.model, { device: m.device, dtype: m.dtype, progress_callback: p => self.postMessage({ type: 'dl', p }) });
-      self.postMessage({ type: 'ready' });
-    } else if (m.type === 'run') {
-      const out = await asr(m.audio, { language: 'hebrew', task: 'transcribe', return_timestamps: true });
-      self.postMessage({ type: 'out', id: m.id, out });
-    }
-  } catch (err) { self.postMessage({ type: 'error', msg: String(err && err.message || err) }); }
-};`;
-function call(msg, onDl){
+let asrW = null, wl = null;
+async function wakeOn(){ try { wl = await navigator.wakeLock.request('screen'); } catch(e) { wl = null; } }
+function wakeOff(){ try { wl && wl.release(); } catch(e) {} wl = null; }
+function asr(msg, onMsg){
   return new Promise((res, rej) => {
-    worker.onmessage = e => { const d = e.data;
-      if (d.type === 'dl') onDl && onDl(d.p);
-      else if (d.type === 'error') rej(new Error(d.msg));
-      else res(d); };
-    worker.onerror = e => rej(new Error(e.message || 'worker'));
-    worker.postMessage(msg, msg.audio ? [msg.audio.buffer] : []);
+    if (!asrW) asrW = new Worker(URL.createObjectURL(new Blob([$('asr-worker').textContent], {type:'text/javascript'})));
+    asrW.onmessage = e => { const d = e.data;
+      if (d.type === 'error') rej(new Error(d.msg));
+      else if (d.type === 'words' || d.type === 'ready') res(d);
+      else onMsg && onMsg(d); };
+    asrW.onerror = e => rej(new Error(e.message || 'worker'));
+    asrW.postMessage(msg, msg.audio ? [msg.audio.buffer] : []);
   });
 }
 async function getAudio(file){
   const buf = await file.arrayBuffer();
-  const ac = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 16000, 16000);
+  const ac = new OfflineAudioContext(1, 16000, 16000);
   const ab = await ac.decodeAudioData(buf);
   const n = Math.ceil(ab.duration * 16000), off = new OfflineAudioContext(1, n, 16000);
   const src = off.createBufferSource(); src.buffer = ab; src.connect(off.destination); src.start();
   return (await off.startRendering()).getChannelData(0);
 }
-function windows(a){
-  const sr = 16000, res = []; let s = 0; const N = a.length;
-  while (s < N){
-    let e = Math.min(N, s + 28*sr);
-    if (e < N){ let best = e, bv = Infinity;
-      for (let f = s + 18*sr; f + 1600 <= e; f += 800){ let v = 0; for (let i = f; i < f + 1600; i += 4) v += a[i]*a[i]; if (v < bv){ bv = v; best = f + 800; } }
-      e = best; }
-    res.push([s, e]); s = e;
-  }
-  return res;
-}
-function looped(t){ const c = t.replace(/\s/g, ''); return c.length > 24 && (new Set(c).size / c.length < 0.15 || /(.{2,6})\1{5,}/.test(c)); }
-function splitLong(s, e, text){
-  text = text.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
-  if (!text || looped(text)) return [];
-  const words = text.split(/\s+/), parts = []; let cur = '';
-  for (const w of words){ const t = cur ? cur + ' ' + w : w; if (cur && t.length > 42) { parts.push(cur); cur = w; } else cur = t; }
-  if (cur) parts.push(cur);
-  const L = parts.reduce((n,p) => n + p.length, 0); let t = s;
-  return parts.map(p => { const d = (e - s) * p.length / L, r = {s:t, e:t + d, t:p}; t += d; return r; });
-}
 function level(x){ let v = 0, n = 0; for (let j = 0; j < x.length; j += 8) { v += x[j]*x[j]; n++; } return Math.sqrt(v / Math.max(1, n)); }
+// Words (with start times) -> subtitle lines: break at sentence ends, pauses and ~42 characters.
+function toSubs(words){
+  const out = []; let cur = null;
+  for (const w of words){
+    if (cur && (w.s - cur.e > 0.9 || (cur.t + ' ' + w.w).length > 42)) { out.push(cur); cur = null; }
+    if (!cur) cur = {s:w.s, e:w.e, t:w.w}; else { cur.t += ' ' + w.w; cur.e = w.e; }
+    if (/[.?!]$/.test(w.w) || (/[,:]$/.test(w.w) && cur.t.length > 24)) { out.push(cur); cur = null; }
+  }
+  if (cur) out.push(cur);
+  out.forEach((x, i) => {
+    x.s = Math.max(0, x.s - 0.1);
+    const lim = out[i+1] ? out[i+1].s - 0.15 : dur;
+    x.e = Math.min(lim, Math.max(x.e + 0.5, x.s + 1.2));
+    if (x.e <= x.s) x.e = x.s + 0.3;
+  });
+  return out;
+}
 const fmtMB = b => (b/1048576).toFixed(0) + ' מ״ב';
 async function transcribe(){
   const btn = $('go'); btn.disabled = true; $('st').style.display = ''; const stt = $('stt'), stp = $('stp');
   const set = (t, p) => { stt.textContent = t; stp.style.width = (p*100) + '%'; };
+  wakeOn();
   try {
-    const mdl = MODELS[+$('model').value];
-    if (gpu === null) { try { const ad = navigator.gpu && await navigator.gpu.requestAdapter(); const inf = ad && (ad.info || {}); gpu = ad && !ad.isFallbackAdapter && !inf.isFallbackAdapter && !/swiftshader/i.test((inf.vendor || '') + (inf.architecture || '') + (inf.description || '')) && !/[?&]cpu\b/.test(location.search) ? {f16: ad.features.has('shader-f16')} : false; } catch(e){ gpu = false; } }
-    if (!worker || workerModel !== mdl.id) {
-      if (worker) worker.terminate();
-      worker = new Worker(URL.createObjectURL(new Blob([WORKER_SRC], {type:'text/javascript'})));
-      workerModel = '';
-      const files = {};
-      set('מורידה את מוח הזיהוי… (רק בפעם הראשונה)', 0);
-      await call({type:'load', model: mdl.id, device: gpu ? 'webgpu' : 'wasm', dtype: gpu ? (gpu.f16 ? mdl.gpu : mdl.gpu32) : mdl.cpu}, p => {
-        if (p.status === 'progress' && p.total) { files[p.file] = [p.loaded, p.total];
-          let l = 0, T = 0; for (const k in files){ l += files[k][0]; T += files[k][1]; }
-          set('מורידה את מוח הזיהוי… ' + fmtMB(l) + ' מתוך ' + fmtMB(T), l / T); }
-        else if (p.status === 'ready') set('מכינה את הזיהוי…', 1);
-      });
-      workerModel = mdl.id;
-    }
+    set('מורידה את מוח הזיהוי… (רק בפעם הראשונה)', 0);
+    await asr({type:'load'}, d => { if (d.type === 'dl') set(d.ready ? 'מכינה את הזיהוי…' : 'מורידה את מוח הזיהוי… ' + fmtMB(d.loaded) + ' מתוך ' + fmtMB(d.total), d.loaded / d.total); });
     set('מוציאה את הקול מהסרטון…', 0);
-    const audio = await getAudio(V.file);
-    const ws = windows(audio), found = [];
+    let audio;
+    try { audio = await getAudio(V.file); } catch(e) { throw new Error('לא הצלחתי לקרוא את הקול מהסרטון'); }
+    if (level(audio) < 0.001) { set('לא נמצא דיבור בסרטון.', 1); return; }
     const t0 = performance.now();
-    for (let i = 0; i < ws.length; i++){
-      const [a, b] = ws[i], seg = audio.subarray(a, b);
-      const rms = level(seg);
-      let left = '';
-      if (i > 0) { const per = (performance.now() - t0) / i; left = ' · נשארו בערך ' + Math.max(1, Math.round(per * (ws.length - i) / 60000)) + ' דקות'; }
-      set('מקשיבה לסרטון… חלק ' + (i+1) + ' מתוך ' + ws.length + left, i / ws.length);
-      if (rms < 0.004) continue;
-      const r = await call({type:'run', id:i, audio:seg.slice()});
-      const off = a / 16000, end = b / 16000; let reach = 0;
-      for (const c of (r.out.chunks || [{timestamp:[0, null], text:r.out.text}])){
-        let s = off + (c.timestamp[0] ?? 0), e = c.timestamp[1] == null ? end : off + c.timestamp[1];
-        e = Math.min(e, end); if (e <= s) e = Math.min(end, s + 2);
-        const parts = splitLong(s, e, c.text || '');
-        if (parts.length) { found.push(...parts); reach = Math.max(reach, e - off); }
-      }
-      // The model sometimes stops early or loops; if speech remains after the last good line, listen to that part again.
-      const ns = a + Math.round(reach * 16000);
-      if (reach > 1 && b - ns > 4 * 16000 && level(audio.subarray(ns, b)) > 0.6 * rms) ws.splice(i + 1, 0, [ns, b]);
-    }
+    set('מקשיבה לסרטון…', 0);
+    const r = await asr({type:'run', audio}, d => {
+      if (d.type !== 'prog') return;
+      const per = (performance.now() - t0) / d.done, left = Math.round(per * (d.total - d.done) / 1000);
+      set('מקשיבה לסרטון… ' + Math.round(d.done / d.total * 100) + '%' + (d.done > 4 ? ' · נשארו בערך ' + (left < 60 ? left + ' שניות' : Math.round(left / 60) + ' דקות') : ''), d.done / d.total);
+    });
+    const subs = toSubs(r.words);
     snap();
-    S.subs = found.sort((x,y) => x.s - y.s);
+    S.subs = subs;
     save(); renderSubs(); renderTimeline();
-    set(found.length ? 'מוכן! עברי על הכתוביות ותקני מילים במידת הצורך.' : 'לא נמצא דיבור בסרטון.', 1);
+    set(subs.length ? 'מוכן! עברי על הכתוביות ותקני מילים במידת הצורך.' : 'לא נמצא דיבור בסרטון.', 1);
   } catch (e) {
     console.error(e);
-    set('משהו השתבש: ' + (e.message || e) + '. נסי לבחור "מהיר" ברמת הדיוק, או לרענן את הדף.', 0);
-    if (worker) { worker.terminate(); worker = null; workerModel = ''; }
+    set('משהו השתבש: ' + (e.message || e) + '. בדקי שיש אינטרנט ונסי שוב.', 0);
+    if (asrW) { asrW.terminate(); asrW = null; }
+  } finally {
+    wakeOff(); btn.disabled = false;
   }
-  btn.disabled = false;
 }
 
 /* ---------- export ---------- */
@@ -528,7 +645,15 @@ async function exportVideo(){
   const stopped = new Promise(r => rec.onstop = r);
   $('busy').classList.add('on'); $('btitle').textContent = 'שומרת את הסרטון…';
   spk.gain.value = 0;
-  let cancel = false; $('bstop').onclick = () => { cancel = true; if (exporting && exporting.res) exporting.res(); };
+  let cancel = false, live = false; $('bstop').onclick = () => { cancel = true; if (exporting && exporting.res) exporting.res(); };
+  // If she leaves the app mid-save, pause everything and carry on when she comes back.
+  const onVis = () => {
+    if (!live) return;
+    if (document.hidden) { V.pause(); M.pause(); if (rec.state === 'recording') rec.pause(); }
+    else if (rec.state === 'paused') { rec.resume(); V.play().catch(() => {}); if (hasMusic()) { syncMusic(); M.play().catch(() => {}); } }
+  };
+  document.addEventListener('visibilitychange', onVis);
+  wakeOn();
   try {
     for (let i = 0; i < ks.length && !cancel; i++){
       const [a, b] = ks[i];
@@ -542,13 +667,16 @@ async function exportVideo(){
         }};
         V.onended = res;
         if (i === 0) rec.start(1000); else rec.resume();
+        live = true;
         V.play().catch(res); if (hasMusic()) { syncMusic(); M.play().catch(() => {}); }
       });
+      live = false;
       V.onended = null;
-      pause(); rec.pause();
+      pause(); if (rec.state === 'recording') rec.pause();
     }
   } finally {
-    exporting = null;
+    exporting = null; live = false;
+    document.removeEventListener('visibilitychange', onVis); wakeOff();
     if (rec.state !== 'inactive') rec.stop();
     await stopped;
     spk.gain.value = 1;
@@ -559,9 +687,11 @@ async function exportVideo(){
   const name = baseName() + '-subtitles.' + ext;
   download(blob, name);
   const d = $('done'); d.className = 'msg'; d.style.display = '';
-  d.innerHTML = 'הסרטון נשמר בתיקיית ההורדות בשם <b></b>. <button id="again">להוריד שוב</button>';
+  d.innerHTML = 'הסרטון נשמר בתיקיית ההורדות בשם <b></b>.<div class="row"><button class="main" id="share" hidden>שיתוף (וואטסאפ, גלריה…)</button><button id="again">להוריד שוב</button></div>';
   d.querySelector('b').textContent = name;
   d.querySelector('#again').onclick = () => download(blob, name);
+  const file = new File([blob], name, {type: blob.type}), sh = d.querySelector('#share');
+  try { if (navigator.canShare && navigator.canShare({files: [file]})) { sh.hidden = false; sh.onclick = () => navigator.share({files: [file]}).catch(() => {}); } } catch(e) {}
   if (ext === 'webm') $('expinfo').textContent = 'שימי לב: הסרטון נשמר בפורמט WebM. בכרום מעודכן הוא יישמר כ־MP4.';
 }
 function srt(){
@@ -592,7 +722,6 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
   document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === b.dataset.p));
 });
-MODELS.forEach((m, i) => $('model').insertAdjacentHTML('beforeend', `<option value="${i}">${esc(m.name)}</option>`));
 $('go').onclick = transcribe;
 $('addsub').onclick = () => { snap(); const t = V.currentTime; S.subs.push({s:t, e:Math.min(dur, t + 2.5), t:'כתובית חדשה'}); S.subs.sort((a,b) => a.s - b.s); save(); renderSubs(); renderTimeline(); const i = S.subs.findIndex(x => x.s === t); const ta = document.querySelectorAll('.sub textarea')[i]; if (ta) { ta.focus(); ta.select(); } };
 $('clearsubs').onclick = () => { if (!S.subs.length) return; snap(); S.subs = []; save(); renderSubs(); renderTimeline(); };
@@ -628,7 +757,7 @@ V.addEventListener('seeked', draw);
 V.addEventListener('pause', () => { if (!exporting) M.pause(); });
 document.fonts && document.fonts.load('800 40px Assistant').then(draw).catch(() => {});
 requestAnimationFrame(tick);
-window.__vt = {get S(){ return S; }, keeps, total, outTime, loadVideo, exportVideo, V, M, windows};
+window.__vt = {get S(){ return S; }, keeps, total, outTime, loadVideo, exportVideo, V, M, asr, getAudio};
 }
 </script>
 </body>
