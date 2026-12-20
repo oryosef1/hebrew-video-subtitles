@@ -10,17 +10,18 @@
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;
---bg:light-dark(#f4f1ec,#121418);--panel:light-dark(#ffffff,#1d2027);--line:light-dark(#e2ddd5,#2e323b);
---ink:light-dark(#1b1d22,#eef0f3);--soft:light-dark(#5d6170,#a3a8b4);
---acc:#ff6b4a;--acc-ink:#fff;--sup:light-dark(#0f5c63,#5fd0d8);--cut:light-dark(#d8d2c8,#3a3f4a)}
+--bg:#f4f1ec;--panel:#ffffff;--line:#e2ddd5;--ink:#1b1d22;--soft:#5d6170;
+--acc:#ff6b4a;--acc-ink:#fff;--sup:#0f5c63;--cut:#d8d2c8;
+--accbg:rgba(255,107,74,.12);--supbg:rgba(15,92,99,.12)}
+@media (prefers-color-scheme:dark){:root{--bg:#121418;--panel:#1d2027;--line:#2e323b;--ink:#eef0f3;--soft:#a3a8b4;--sup:#5fd0d8;--cut:#3a3f4a;--supbg:rgba(95,208,216,.14)}}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Assistant,Arial,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Assistant,Arial,sans-serif;overflow-x:hidden;overflow-x:clip}
 button,input,select,textarea{font:inherit;color:inherit}
 button{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600}
 button:hover{border-color:var(--soft)}
 button.main{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:800}
 button.huge{min-height:60px;font-size:20px;padding:0 30px;width:100%}
-button[aria-pressed=true]{border:2px solid var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--panel));font-weight:800}
+button[aria-pressed=true]{border:2px solid var(--acc);background:var(--accbg);font-weight:800}
 button:disabled{opacity:.45;cursor:not-allowed}
 :focus-visible{outline:3px solid var(--sup);outline-offset:2px}
 input[type=text],select,textarea{font-size:16px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 10px}
@@ -73,7 +74,7 @@ details.more>summary{cursor:pointer;font-weight:700;color:var(--soft)}
 #stt{font-weight:700}
 #subs{max-height:52vh;overflow:auto;margin:0 -6px;padding:0 6px}
 .sub{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:start;padding:8px 6px;border-radius:10px;border:1px solid transparent}
-.sub.cur{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 9%,transparent)}
+.sub.cur{border-color:var(--acc);background:var(--accbg)}
 .sub .tm{font-variant-numeric:tabular-nums;font-size:14px;padding:0 8px;direction:ltr;min-height:40px}
 .sub textarea{width:100%;min-height:52px;resize:vertical;line-height:1.4}
 .sub button{min-height:40px;padding:0 10px}
@@ -93,9 +94,9 @@ details.more>summary{cursor:pointer;font-weight:700;color:var(--soft)}
 .cutl{display:grid;gap:8px;margin:8px 0}
 .cutl div{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 12px;border:1px solid var(--line);border-radius:10px;font-variant-numeric:tabular-nums}
 .big{font-size:20px;font-weight:800}
-.msg{padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--sup) 14%,transparent);font-size:15px;margin:10px 0}
+.msg{padding:10px 12px;border-radius:10px;background:var(--supbg);font-size:15px;margin:10px 0}
 .msg button{min-height:36px;padding:0 12px;margin-inline-start:6px}
-.err{background:color-mix(in srgb,var(--acc) 18%,transparent)}
+.err{background:rgba(255,107,74,.18)}
 .empty{color:var(--soft);text-align:center;padding:16px}
 #busy{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;place-items:center;z-index:9;padding:16px}
 #busy.on{display:grid}
@@ -134,9 +135,46 @@ footer a{color:inherit}
   .tms{grid-template-columns:minmax(0,1fr)}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.warn{margin:12px 16px;padding:14px 16px;border-radius:14px;background:#fff3cd;color:#3d2e00;border:2px solid #f0c24b;font-size:17px;line-height:1.5}
+.warn b{display:block;font-size:19px;margin-bottom:4px}
+.warn a.main{display:block;text-align:center;margin:10px 0 4px;padding:14px;border-radius:12px;background:#ff6b4a;color:#fff;font-weight:800;text-decoration:none;font-size:19px}
+.warn code{display:block;direction:ltr;text-align:left;font-size:12px;white-space:pre-wrap;word-break:break-all;margin-top:8px;opacity:.75}
 </style>
 </head>
 <body>
+<div id="warn" class="warn" hidden></div>
+<script>
+// Runs first, in old-style JavaScript, so it works even on old phones.
+// It shows a clear message when the page can't work in this browser.
+(function(){
+  var ua = navigator.userAgent, box = document.getElementById('warn');
+  var site = 'https://oryosef1.github.io/hebrew-video-subtitles/';
+  var android = /Android/i.test(ua);
+  var chrome = android ? 'intent://oryosef1.github.io/hebrew-video-subtitles/#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(site) + ';end' : site;
+  var m = ua.match(/Chrome\/(\d+)/), ver = m ? +m[1] : 0;
+  var inApp = /; wv\)|FBAN|FBAV|FB_IAB|Instagram|WhatsApp|Line\/|MicroMessenger/i.test(ua);
+  var works = !!(window.Worker && window.WebAssembly && window.OfflineAudioContext && window.BigInt64Array && window.fetch && window.Promise);
+  var shown = '';
+  function show(kind, html){
+    if (shown === 'old' || shown === kind) return;
+    shown = kind; box.innerHTML = html; box.hidden = false;
+  }
+  var openChrome = '<a class="main" href="' + chrome + '">לפתוח בכרום</a>';
+  if (!works || (ver && ver < 100)) {
+    show('old', '<b>הדפדפן בטלפון ישן מדי לכלי הזה</b>צריך לעדכן את כרום: נכנסים לחנות Play, מחפשים "Chrome" ולוחצים "עדכון". אחר כך פותחים שוב את הקישור.' +
+      '<a class="main" href="https://play.google.com/store/apps/details?id=com.android.chrome">לעדכון כרום</a>' + (android ? openChrome : '') + '<code>' + ua + '</code>');
+  } else if (inApp) {
+    show('inapp', '<b>האתר נפתח בתוך אפליקציה</b>כדי שהכול יעבוד (בחירת סרטון ושמירה), פתחי אותו בכרום. אפשר ללחוץ על הכפתור, או על שלוש הנקודות ⋮ למעלה ואז "פתיחה בכרום" / "פתיחה בדפדפן".' + openChrome);
+  }
+  // Any error while the page runs: show it, so it can be sent to whoever helps her.
+  window.showProblem = function(e){
+    var msg = e && (e.message || e.reason && e.reason.message || e.reason || e) || 'unknown';
+    show('err', '<b>משהו השתבש</b>צלמי את המסך הזה ושלחי למי שעוזר לך. אפשר גם לנסות לסגור את הדף ולפתוח אותו שוב בכרום.' + (android ? openChrome : '') + '<code>' + String(msg).replace(/</g, '&lt;') + '\n' + ua + '</code>');
+  };
+  window.addEventListener('error', function(e){ if (e.message) window.showProblem(e); });
+  window.addEventListener('unhandledrejection', function(e){ window.showProblem(e); });
+})();
+</script>
 <header>
   <h1>עורך סרטונים עם כתוביות</h1>
   <p>הכול קורה במכשיר שלך. הסרטון לא נשלח לשום מקום.</p>
@@ -259,7 +297,7 @@ footer a{color:inherit}
 </main>
 <footer>
   זיהוי הדיבור: מודל <a href="https://huggingface.co/ivrit-ai/zipformer2-66m-streaming-he">zipformer2-66m-streaming-he</a> של Yakov Kolani ו־ivrit.ai (CC-BY-4.0), מורץ במכשיר.
-  <span id="musiccredit"></span>
+  <span id="musiccredit"></span> <span dir="ltr">· v2026-12-20</span>
 </footer>
 
 <dialog id="ed"><div class="dlg">
@@ -532,7 +570,7 @@ function paintSub(ctx, W, H, t){
   const y = st.pos === 'top' ? H * 0.07 + lh / 2 : H - H * 0.07 - (lines.length - 1) * lh - lh / 2;
   lines.forEach((ln, k) => {
     const yy = y + k * lh;
-    if (+st.box){ const w = ctx.measureText(ln).width; ctx.fillStyle = +st.box === 2 ? 'rgba(255,255,255,.92)' : 'rgba(0,0,0,.72)'; ctx.beginPath(); ctx.roundRect(W / 2 - w / 2 - fs * .4, yy - lh / 2, w + fs * .8, lh, fs * .2); ctx.fill(); }
+    if (+st.box){ const w = ctx.measureText(ln).width; ctx.fillStyle = +st.box === 2 ? 'rgba(255,255,255,.92)' : 'rgba(0,0,0,.72)'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(W / 2 - w / 2 - fs * .4, yy - lh / 2, w + fs * .8, lh, fs * .2); else ctx.rect(W / 2 - w / 2 - fs * .4, yy - lh / 2, w + fs * .8, lh); ctx.fill(); }
     else { ctx.lineWidth = fs * .2; ctx.strokeStyle = 'rgba(0,0,0,.92)'; ctx.strokeText(ln, W / 2, yy); }
     ctx.fillStyle = st.color; ctx.fillText(ln, W / 2, yy);
   });
@@ -610,9 +648,9 @@ function enforce(){
   }
 }
 function tick(){
-  if (playing()) { if (exporting) exporting.check(); else enforce(); levels(); }
-  draw(); ui();
   requestAnimationFrame(tick);
+  try { if (playing()) { if (exporting) exporting.check(); else enforce(); levels(); } draw(); ui(); }
+  catch (e) { if (!tick.err) { tick.err = 1; console.error(e); window.showProblem && window.showProblem(e); } }
 }
 function ui(){
   const t = V.currentTime;
